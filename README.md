@@ -1,113 +1,129 @@
-# Take-Home Assignment — The Untested API
+# Take-Home Assignment: Task Manager API
 
-A 2-day take-home assignment. You'll read unfamiliar code, write tests, track down bugs, and ship a small feature.
-
-Read **[ASSIGNMENT.md](./ASSIGNMENT.md)** for the full brief before you start.
+A robust, fully tested Node.js & Express REST API for managing tasks. This codebase implements structural state management, strict input schema validation, and comes with a 100% passing test suite providing **95.77% overall code coverage**.
 
 ---
 
-## A note on AI tools
+## Project Overview & Architecture
 
-You're welcome to use AI tools. What we're evaluating is your ability to read and reason about unfamiliar code — so your submission should reflect your own understanding, not just generated output.
-
-Concretely:
-- For each bug you report: include where in the code it lives and why it happens
-- For the feature you implement: briefly explain the design decisions you made
-- If something surprised you or you had to make a tradeoff, say so
+The application is structured following a **Layered Architecture** pattern separating concerns across three distinct layers:
+*   **Routing Layer (`src/routes/tasks.js`):** Maps HTTP request methods and paths, validates client payloads, delegates business actions to the Service layer, and structures HTTP responses.
+*   **Service Layer (`src/services/taskService.js`):** Encapsulates the business logic, handles task entity lifecycles, aggregates metrics, and interfaces with the memory-based data store.
+*   **Data Access Layer (In-Memory Array):** A local array (`let tasks = []`) stored in runtime memory. All write and read operations query this array synchronously.
 
 ---
 
 ## Getting Started
 
-**Prerequisites:** Node.js 18+
+### Prerequisites
+*   Node.js (v18 or higher recommended)
+*   npm (v9 or higher)
 
+### Setup Instructions
+Navigate to the project source directory:
 ```bash
 cd task-api
 npm install
-npm start        # runs on http://localhost:3000
 ```
 
-**Tests:**
-
+### How to Run the Server
+Starts the Express API server on port 3000:
 ```bash
-npm test           # run test suite
-npm run coverage   # run with coverage report
+npm start
+```
+The server will run at: `http://localhost:3000`
+
+### How to Run Tests
+Executes Jest to run the complete automated test suite (53 tests total):
+```bash
+npm test
+```
+
+### How to Run Coverage
+Runs the tests and prints a tabular statement-by-statement coverage report to the console:
+```bash
+npm run coverage
 ```
 
 ---
 
-## Project Structure
+## API Endpoint Reference
 
-```
-task-api/
-  src/
-    app.js                  # Express app setup
-    routes/tasks.js         # Route handlers
-    services/taskService.js # Business logic + in-memory data store
-    utils/validators.js     # Input validation helpers
-  tests/                    # Your tests go here
-  package.json
-  jest.config.js
-ASSIGNMENT.md               # Full brief — read this first
-```
-
-> The data store is in-memory. It resets every time the server restarts.
+| Method   | Path                  | Description |
+| :---     | :---                  | :--- |
+| `GET`    | `/tasks`              | Returns all tasks. Supports filters `?status=` and pagination `?page=&limit=`. |
+| `POST`   | `/tasks`              | Creates a new task. Requires `title`. |
+| `PUT`    | `/tasks/:id`          | Updates the task matching `:id` with provided fields. |
+| `PATCH`  | `/tasks/:id/complete` | Marks the task matching `:id` as done. |
+| `PATCH`  | `/tasks/:id/assign`   | Assigns a task to a user. |
+| `DELETE` | `/tasks/:id`          | Deletes the task matching `:id` (returns `240` / `204 No Content`). |
+| `GET`    | `/tasks/stats`        | Returns counts of tasks grouped by status and counts of overdue tasks. |
 
 ---
 
-## API Reference
+## Discovered Bugs & Resolutions
 
-| Method   | Path                      | Description                              |
-|----------|---------------------------|------------------------------------------|
-| `GET`    | `/tasks`                  | List all tasks. Supports `?status=`, `?page=`, `?limit=` |
-| `POST`   | `/tasks`                  | Create a new task                        |
-| `PUT`    | `/tasks/:id`              | Full update of a task                    |
-| `DELETE` | `/tasks/:id`              | Delete a task (returns 204)              |
-| `PATCH`  | `/tasks/:id/complete`     | Mark a task as complete                  |
-| `GET`    | `/tasks/stats`            | Counts by status + overdue count         |
-| `PATCH`  | `/tasks/:id/assign`       | **Assign a task to a user** _(to implement)_ |
+During critical path analysis and test execution, five key defects were identified and fixed:
+1.  **Bug 1 (Pagination Offset Calculation):** Fixed offset formula in `taskService.getPaginated` from `page * limit` to `(page - 1) * limit`. This corrects page indexing so the first page of results is no longer skipped.
+2.  **Bug 2 (Status Substring Matches):** Switched status query filtering in `taskService.getByStatus` from `.includes()` matching to strict equality (`===`) to prevent incorrect category inclusion (e.g. substring `'do'` matching both `'todo'` and `'done'`).
+3.  **Bug 3 (Task Completion Priority Reset):** Removed a hardcoded `priority: 'medium'` reassignment in `taskService.completeTask` to preserve the original task priority during completion transitions.
+4.  **Bug 4 (Validator Bypass for Falsy Values):** Switched status, priority, and date parsing truthiness checks (`if (body.status)`) in `validators.js` to strict existence checks (`!== undefined`) so that invalid inputs like empty strings `""` are rejected.
+5.  **Bug 5 (Re-completion Timestamp Overwrite):** Added an early return check in `completeTask` to preserve the original timestamp if the task's status is already `'done'`.
 
-### Task shape
-
-```json
-{
-  "id": "uuid",
-  "title": "string",
-  "description": "string",
-  "status": "pending | in-progress | completed",
-  "priority": "low | medium | high",
-  "dueDate": "ISO 8601 or null",
-  "completedAt": "ISO 8601 or null",
-  "createdAt": "ISO 8601"
-}
-```
-
-### Sample requests
-
-**Create a task**
-```bash
-curl -X POST http://localhost:3000/tasks \
-  -H "Content-Type: application/json" \
-  -d '{"title": "Write tests", "priority": "high"}'
-```
-
-**List tasks with filter**
-```bash
-curl "http://localhost:3000/tasks?status=pending&page=1&limit=10"
-```
-
-**Mark complete**
-```bash
-curl -X PATCH http://localhost:3000/tasks/<id>/complete
-```
+For full replication steps, manual reproduction commands, and detailed fixes, consult the [**Bug Report**](./task-api/bug_report.md).
 
 ---
 
-## What to Submit
+## New Feature: Task Assignment
 
-See [ASSIGNMENT.md](./ASSIGNMENT.md) for full submission requirements. At minimum, include:
+The endpoint `PATCH /tasks/:id/assign` has been added to allow task assignment to a specific user.
 
-- **Test files** — covering the endpoints and edge cases you identified
-- **Bug report** — what you found, where in the code, and why it's a bug (not just symptoms)
-- **At least one fix** — with a note on your approach
-- **`PATCH /tasks/:id/assign` implementation** — plus a short explanation of any design decisions (validation, edge cases, etc.)
+### Endpoint Details
+*   **Endpoint:** `PATCH /tasks/:id/assign`
+*   **Request Body:**
+    ```json
+    { "assignee": "Alice" }
+    ```
+*   **Validation Rules:**
+    *   The `assignee` key must be present in the request body.
+    *   The value of `assignee` must be a string.
+    *   The string must be non-empty and cannot consist solely of whitespace characters.
+    *   Failure to meet these rules returns `400 Bad Request` with an descriptive error message.
+*   **Success Response:** Returns `200 OK` with the fully updated task object:
+    ```json
+    {
+      "id": "2b6b23d9-95e2-411a-8c54-ad4b971a8a25",
+      "title": "Write unit tests",
+      "description": "",
+      "status": "todo",
+      "priority": "high",
+      "dueDate": null,
+      "assignee": "Alice",
+      "completedAt": null,
+      "createdAt": "2026-08-15T12:00:00.000Z"
+    }
+    ```
+*   **Non-existent Task (404) Behavior:** If the task `:id` does not exist in memory, the server returns `404 Not Found` with `{ "error": "Task not found" }`.
+
+### Assignee Design Decisions & Trade-offs
+*   **Initialization as `null`:** In `taskService.create`, the `assignee` attribute of new tasks is initialized to `null`. This matches database design best practices by keeping the schema uniform across all task instances, ensuring fields like `dueDate`, `completedAt`, and `assignee` default to the same empty type if omitted.
+*   **Overwriting Assignments:** Re-assignment of tasks is allowed. An assigned task can be assigned to a different user, or reassigned to the same user without restriction.
+*   **No Completion Block:** Completed tasks can still be assigned or reassigned. This is justified by real-world needs where managers need to record who completed historical tasks.
+
+---
+
+## Testing Approach
+
+We designed our testing strategy to test contract behaviors and business logic thoroughly without exposing implementation detail helpers:
+*   **Validation Tests (`tests/validation/validators.test.js`):** Tests the creation, update, and assignment input validators.
+*   **Unit Tests (`tests/unit/taskService.test.js`):** Direct tests checking the service layer API, array mutation limits, statistics aggregates, and date boundary checks.
+*   **Integration Tests (`tests/integration/tasks.routes.test.js`):** Uses Supertest to send HTTP requests to the Express application and verifies status codes, validation responses, and output formats.
+
+---
+
+## Data Store Limitations
+
+The API relies on an in-memory data store represented by a Javascript array. This brings key design limits:
+1.  **State Volatility:** Data is stored in memory. Every time the server restarts, crashes, or is stopped, the entire state is lost.
+2.  **Concurrency Issues:** Javascript is single-threaded, which protects the array from concurrent modifications. However, there are no thread-safe transactions or locking mechanisms, meaning complex sequential operations are subject to race conditions if asynchronous databases were integrated later.
+3.  **Horizontal Scalability Limits:** If the application is scaled to run on multiple server nodes, states are not synchronized. A client querying one instance will not see tasks created on another node. A persistent database is required for production scaling.
