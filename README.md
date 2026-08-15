@@ -1,6 +1,6 @@
 # Take-Home Assignment: Task Manager API
 
-A robust, fully tested Node.js & Express REST API for managing tasks. This codebase implements structural state management, strict input schema validation, and comes with a 100% passing test suite providing **95.77% overall code coverage**.
+A robust, fully tested Node.js & Express REST API for managing tasks. This codebase implements structural state management, strict input schema validation, and comes with 53 automated tests with 100% passing and 95.77% overall line coverage.
 
 ---
 
@@ -56,7 +56,7 @@ npm run coverage
 | `PUT`    | `/tasks/:id`          | Updates the task matching `:id` with provided fields. |
 | `PATCH`  | `/tasks/:id/complete` | Marks the task matching `:id` as done. |
 | `PATCH`  | `/tasks/:id/assign`   | Assigns a task to a user. |
-| `DELETE` | `/tasks/:id`          | Deletes the task matching `:id` (returns `240` / `204 No Content`). |
+| `DELETE` | `/tasks/:id`          | Deletes the task matching `:id` (returns `204 No Content`). |
 | `GET`    | `/tasks/stats`        | Returns counts of tasks grouped by status and counts of overdue tasks. |
 
 ---
@@ -125,5 +125,5 @@ We designed our testing strategy to test contract behaviors and business logic t
 
 The API relies on an in-memory data store represented by a Javascript array. This brings key design limits:
 1.  **State Volatility:** Data is stored in memory. Every time the server restarts, crashes, or is stopped, the entire state is lost.
-2.  **Concurrency Issues:** Javascript is single-threaded, which protects the array from concurrent modifications. However, there are no thread-safe transactions or locking mechanisms, meaning complex sequential operations are subject to race conditions if asynchronous databases were integrated later.
+2.  **Concurrency:** The current in-memory implementation performs synchronous array operations, but it does not provide transactional guarantees. More complex asynchronous operations would require proper concurrency control.
 3.  **Horizontal Scalability Limits:** If the application is scaled to run on multiple server nodes, states are not synchronized. A client querying one instance will not see tasks created on another node. A persistent database is required for production scaling.
